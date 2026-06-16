@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HB布號庫存查詢</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --text-primary: #1a2340;
+  --text-secondary: #6b7a99;
+  --text-hint: #a0aec0;
+  --accent: #1a2340;
+  --accent-light: #eef0f5;
+  --green: #16a34a;
+  --green-bg: #f0fdf4;
+  --red: #dc2626;
+  --red-bg: #fef2f2;
+  --border: rgba(26,35,64,0.08);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang TC', 'Noto Sans TC', sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ── DB Switcher ── */
+.db-switcher {
+  display: flex;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: 99px;
+  padding: 3px;
+  margin: 0 20px 20px;
+  max-width: 440px;
+}
+@media (min-width: 480px) { .db-switcher { margin-left: auto; margin-right: auto; } }
+.db-btn {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+  letter-spacing: 0.2px;
+}
+.db-btn.db-active {
+  background: var(--card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 6px rgba(26,35,64,0.10);
+}
+
+/* ── Header ── */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 56px 20px 16px;
+}
+.top-bar-logo {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.5px;
+}
+.top-bar-badge {
+  font-size: 12px;
+  padding: 5px 14px;
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--text-secondary);
+  border: 0.5px solid var(--border);
+  font-weight: 500;
+}
+.top-bar-badge.loaded {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: transparent;
+}
+
+/* ── Hero ── */
+.hero {
+  padding: 8px 20px 28px;
+  text-align: center;
+}
+.hero h1 {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -1px;
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+.hero p {
+  font-size: 15px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* ── Main card ── */
+.card {
+  background: var(--card);
+  border-radius: 24px;
+  margin: 0 12px 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 16px rgba(26,35,64,0.06);
+}
+
+/* ── Camera ── */
+.camera-section {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #0d1117;
+  overflow: hidden;
+}
+.camera-section video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.camera-idle-overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 14px;
+  background: #0d1117;
+}
+.camera-idle-icon {
+  width: 64px; height: 64px;
+  border-radius: 18px;
+  background: rgba(255,255,255,0.06);
+  display: flex; align-items: center; justify-content: center;
+}
+.camera-idle-icon svg { opacity: 0.5; }
+.camera-idle-text { font-size: 14px; color: rgba(255,255,255,0.4); }
+.camera-idle-sub { font-size: 12px; color: rgba(255,255,255,0.25); }
+
+/* scan overlay */
+.scan-overlay { position: absolute; inset: 0; pointer-events: none; }
+.scan-dim {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.45);
+}
+.scan-window {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 56%; aspect-ratio: 1;
+  background: transparent;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.45);
+  border-radius: 12px;
+}
+.scan-corners {
+  position: absolute; inset: 0;
+}
+.corner {
+  position: absolute;
+  width: 22px; height: 22px;
+  border-color: rgba(255,255,255,0.9);
+  border-style: solid;
+}
+.corner.tl { top: -1px; left: -1px; border-width: 2.5px 0 0 2.5px; border-radius: 5px 0 0 0; }
+.corner.tr { top: -1px; right: -1px; border-width: 2.5px 2.5px 0 0; border-radius: 0 5px 0 0; }
+.corner.bl { bottom: -1px; left: -1px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 5px; }
+.corner.br { bottom: -1px; right: -1px; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 5px 0; }
+.scan-laser {
+  position: absolute; left: 4%; right: 4%; height: 2px;
+  background: linear-gradient(90deg, transparent, #4ade80 30%, #4ade80 70%, transparent);
+  border-radius: 1px;
+  animation: laserMove 2s ease-in-out infinite;
+  box-shadow: 0 0 8px rgba(74,222,128,0.6);
+}
+@keyframes laserMove {
+  0%   { top: 8%; opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { top: 92%; opacity: 0; }
+}
+
+/* Camera bottom bar */
+.camera-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: rgba(13,17,23,0.95);
+  gap: 12px;
+}
+.cam-status {
+  flex: 1;
+  font-size: 13px;
+  color: rgba(255,255,255,0.55);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cam-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #555;
+  flex-shrink: 0;
+}
+.cam-dot.active { background: #4ade80; animation: dotPulse 1.2s ease-in-out infinite; }
+.cam-dot.error  { background: #f87171; }
+@keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.cam-btn {
+  padding: 9px 20px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+  letter-spacing: 0.2px;
+}
+.cam-btn:active { opacity: 0.75; }
+.cam-btn.start { background: #ffffff; color: #0d1117; }
+.cam-btn.stop  { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.8); }
+
+/* ── Tab strip ── */
+.tab-strip {
+  display: flex;
+  margin: 16px 12px 0;
+  background: var(--card);
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+  box-shadow: 0 -1px 0 var(--border);
+}
+/* integrated into result card below */
+
+/* ── Result / content area ── */
+.result-card {
+  background: var(--card);
+  border-radius: 24px;
+  margin: 0 12px 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 16px rgba(26,35,64,0.06);
+}
+
+/* Tabs inside result card */
+.tabs-row {
+  display: flex;
+  border-bottom: 0.5px solid var(--border);
+  padding: 0 20px;
+}
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 14px 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-hint);
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -0.5px;
+  transition: all 0.15s;
+  user-select: none;
+}
+.tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+}
+
+/* Panel */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* Empty state */
+.empty-state {
+  padding: 48px 24px;
+  text-align: center;
+}
+.empty-icon {
+  width: 56px; height: 56px;
+  border-radius: 16px;
+  background: var(--accent-light);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+}
+.empty-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.empty-desc  { font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+
+/* Result entries */
+.result-entry {
+  padding: 18px 20px;
+  border-bottom: 0.5px solid var(--border);
+}
+.result-entry:last-child { border-bottom: none; }
+
+/* Entry header */
+.entry-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.entry-code {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: 0.3px;
+  flex: 1;
+}
+.entry-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 99px;
+  letter-spacing: 0.3px;
+}
+.entry-badge.found    { background: var(--green-bg); color: var(--green); }
+.entry-badge.notfound { background: var(--red-bg);   color: var(--red);   }
+
+/* Match block — one per record */
+.match-block {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.match-block:last-child { margin-bottom: 0; }
+.match-index-bar {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+/* ── Stats: 顏色 碼數 公斤 ── */
+.match-stats {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.stat-cell {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.stat-cell.stat-color { grid-column: 1; }
+.stat-lbl {
+  font-size: 10px;
+  color: var(--text-hint);
+  font-weight: 600;
+  margin-bottom: 4px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.stat-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+.stat-val-color {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* ── Inline detail rows (客戶/訂單/倉庫/庫位) ── */
+.detail-rows {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.detail-row-inline {
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.detail-row-lbl {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.detail-row-val {
+  color: var(--text-primary);
+  font-weight: 400;
+}
+
+/* Batch queue pills */
+.queue-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 14px 20px;
+  border-bottom: 0.5px solid var(--border);
+}
+.queue-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.queue-pill.ok      { background: var(--green-bg); color: var(--green); }
+.queue-pill.no      { background: var(--red-bg);   color: var(--red);   }
+.queue-pill.pending { background: var(--accent-light); color: var(--text-secondary); }
+.queue-pill-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* Action buttons */
+.action-row {
+  display: flex;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 0.5px solid var(--border);
+}
+.action-btn {
+  flex: 1;
+  padding: 13px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.15s;
+  letter-spacing: 0.2px;
+}
+.action-btn:active { opacity: 0.75; }
+.action-btn.primary { background: var(--text-primary); color: white; }
+.action-btn.secondary { background: var(--accent-light); color: var(--text-primary); }
+
+/* Batch count bar */
+.count-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 0;
+}
+.count-label { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.clear-btn {
+  font-size: 13px;
+  color: var(--red);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  padding: 4px 0;
+}
+
+canvas { display: none; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 32px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: rgba(26,35,64,0.92);
+  color: white;
+  padding: 11px 22px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 999;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* Loading spinner */
+.spin {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Manual search bar ── */
+.search-bar-wrap {
+  background: var(--card);
+  border-radius: 24px;
+  margin: 0 12px 16px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 16px rgba(26,35,64,0.06);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.search-input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-input-icon {
+  position: absolute;
+  left: 13px;
+  color: var(--text-hint);
+  pointer-events: none;
+  display: flex;
+}
+.search-input {
+  width: 100%;
+  padding: 12px 14px 12px 40px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  font-size: 15px;
+  background: var(--bg);
+  color: var(--text-primary);
+  outline: none;
+  -webkit-appearance: none;
+  transition: border-color 0.15s;
+  font-family: inherit;
+}
+.search-input::placeholder { color: var(--text-hint); }
+.search-input:focus { border-color: var(--accent); background: var(--card); }
+.search-go-btn {
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: white;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+  letter-spacing: 0.2px;
+  flex-shrink: 0;
+}
+.search-go-btn:active { opacity: 0.75; }
+
+/* ── Mode toggle (scan / manual) ── */
+.mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 14px;
+}
+.mode-label {
+  font-size: 12px;
+  color: var(--text-hint);
+  font-weight: 500;
+}
+.mode-pill {
+  display: flex;
+  background: var(--bg);
+  border-radius: 99px;
+  padding: 3px;
+  gap: 2px;
+}
+.mode-opt {
+  padding: 5px 14px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+  user-select: none;
+}
+.mode-opt.active {
+  background: var(--card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(26,35,64,0.1);
+}
+
+/* ── Batch manual add ── */
+.batch-manual-row {
+  display: flex;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 0.5px solid var(--border);
+}
+.batch-manual-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text-primary);
+  outline: none;
+  -webkit-appearance: none;
+  transition: border-color 0.15s;
+  font-family: inherit;
+}
+.batch-manual-input::placeholder { color: var(--text-hint); }
+.batch-manual-input:focus { border-color: var(--accent); }
+.batch-add-btn {
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: var(--accent-light);
+  color: var(--text-primary);
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.batch-add-btn:active { opacity: 0.7; }
+
+/* ── Checkbox selection ── */
+.match-check-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 10px;
+}
+.match-checkbox {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 2px solid var(--border-mid, rgba(0,0,0,0.2));
+  background: var(--card);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.match-checkbox.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.match-checkbox.checked::after {
+  content: '';
+  width: 5px; height: 9px;
+  border: 2px solid white;
+  border-top: none; border-left: none;
+  transform: rotate(45deg) translateY(-1px);
+  display: block;
+}
+.match-check-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.dl-selected-btn {
+  width: 100%;
+  padding: 13px;
+  background: var(--text-primary);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.15s;
+  letter-spacing: 0.2px;
+  margin-top: 4px;
+}
+.dl-selected-btn:active { opacity: 0.75; }
+.dl-selected-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Detail grid inside accordion ── */
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.detail-cell {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.detail-cell.wide { grid-column: 1 / -1; }
+.detail-cell-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-hint);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.detail-cell-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.detail-unit {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-hint);
+}
+.detail-rows { display: flex; flex-direction: column; }
+
+/* ── Accordion / multi-match ── */
+.match-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.match-summary-row {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background 0.12s;
+  user-select: none;
+}
+.match-summary-row:active { background: #e4e6eb; }
+.match-summary-left {
+  flex: 1;
+  min-width: 0;
+}
+.match-summary-idx {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-hint);
+  letter-spacing: 0.3px;
+  margin-bottom: 3px;
+}
+.match-summary-color {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+}
+.match-summary-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.match-summary-yards {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.match-summary-unit {
+  font-size: 11px;
+  color: var(--text-hint);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.match-chevron {
+  color: var(--text-hint);
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+.match-chevron.open { transform: rotate(180deg); }
+.match-detail-panel {
+  display: none;
+  background: var(--bg);
+  border-radius: 0 0 12px 12px;
+  margin-top: -6px;
+  padding: 12px 14px 14px;
+  border-top: 0.5px solid var(--border);
+}
+.match-detail-panel.open { display: block; }
+
+/* ── Responsive ── */
+/* Responsive */
+@media (min-width: 480px) {
+  .card, .result-card { margin-left: auto; margin-right: auto; max-width: 440px; }
+  .hero { max-width: 440px; margin: 0 auto; }
+  .top-bar { max-width: 464px; margin: 0 auto; }
+}
+</style>
+</head>
+<body>
+
+<!-- ════════ CONFIG ════════ -->
+<script>
+  const GAS_URLS = {
+    knit:  'https://script.google.com/macros/s/AKfycbxJb28VW4eH0FGz__o15yisZtxogDcQ2ZGPac7Ba3_9np5h_UdP0Rs9CLnyXmJl_a4/exec',
+    woven: 'https://script.google.com/macros/s/AKfycbxrZ11HGQHi35HIAOIAeo7e8GvVQPlHhZ840iww9qfnAyxerF4sRxo8GOBehtbWSSJF8g/exec',
+  };
+  const HB_COL = 'HB布號';
+  let currentDB = 'knit';
+</script>
+
+<!-- ════════ TOP BAR ════════ -->
+<div class="top-bar">
+  <span class="top-bar-logo">HUGE BAMBOO</span>
+  <span class="top-bar-badge" id="dataBadge">載入中...</span>
+</div>
+
+<!-- ════════ HERO ════════ -->
+<div class="hero">
+  <h1>庫存掃描查詢</h1>
+  <p>掃描 QR Code 即時查詢 HB 布號庫存資料</p>
+</div>
+
+<!-- ════════ DB SWITCHER ════════ -->
+<div class="db-switcher">
+  <button class="db-btn db-active" id="dbKnit" onclick="switchDB('knit')">
+    針織
+  </button>
+  <button class="db-btn" id="dbWoven" onclick="switchDB('woven')">
+    平織
+  </button>
+</div>
+
+<!-- ════════ CAMERA CARD ════════ -->
+<div class="card">
+  <div class="camera-section" id="cameraSection">
+    <video id="videoEl" playsinline autoplay muted></video>
+
+    <!-- idle overlay -->
+    <div class="camera-idle-overlay" id="cameraIdle">
+      <div class="camera-idle-icon">
+        <svg width="28" height="28" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+      </div>
+      <div class="camera-idle-text">相機待機中</div>
+      <div class="camera-idle-sub">點擊「開始掃描」啟用</div>
+    </div>
+
+    <!-- scan overlay (hidden until scanning) -->
+    <div class="scan-overlay" id="scanOverlay" style="display:none">
+      <div class="scan-dim"></div>
+      <div class="scan-window">
+        <div class="scan-corners">
+          <div class="corner tl"></div>
+          <div class="corner tr"></div>
+          <div class="corner bl"></div>
+          <div class="corner br"></div>
+        </div>
+        <div class="scan-laser"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- camera bottom bar -->
+  <div class="camera-bottom">
+    <div class="cam-status">
+      <div class="cam-dot" id="camDot"></div>
+      <span id="camStatusText">等待開始掃描</span>
+    </div>
+    <button class="cam-btn start" id="btnStart" onclick="startScan()">開始掃描</button>
+    <button class="cam-btn stop"  id="btnStop"  onclick="stopScan()" style="display:none">停止</button>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<!-- ════════ SEARCH BAR ════════ -->
+<div class="search-bar-wrap">
+  <div class="search-input-wrap">
+    <span class="search-input-icon">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+    </span>
+    <input class="search-input" id="manualInput" placeholder="輸入 HB 布號手動查詢"
+      onkeydown="if(event.key==='Enter') manualSearch()"
+      oninput="onManualInput(this.value)" />
+  </div>
+  <button class="search-go-btn" onclick="manualSearch()">查詢</button>
+</div>
+
+<!-- Autocomplete suggestions -->
+<div id="suggestWrap" style="display:none; margin: -10px 12px 14px; background:var(--card); border-radius:16px; overflow:hidden; box-shadow:0 2px 16px rgba(26,35,64,0.10); max-height:200px; overflow-y:auto;"></div>
+
+<!-- ════════ RESULT CARD ════════ -->
+<div class="result-card">
+  <div class="tabs-row">
+    <div class="tab active" id="tabSingle" onclick="switchTab('single')">單次查詢</div>
+    <div class="tab"        id="tabBatch"  onclick="switchTab('batch')">批次掃描</div>
+  </div>
+
+  <!-- Single panel -->
+  <div class="panel active" id="panelSingle">
+    <div id="singleContent">
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="24" height="24" fill="none" stroke="#1a2340" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M17 20h3M20 17v3"/>
+          </svg>
+        </div>
+        <div class="empty-title">掃描後顯示結果</div>
+        <div class="empty-desc">對準布料吊牌上的 QR Code<br>系統將自動比對 HB 布號</div>
+      </div>
+    </div>
+    <div id="singleActions" style="display:none">
+      <div class="action-row">
+        <button class="action-btn primary" onclick="downloadSingle()">
+          <svg width="15" height="15" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下載明細
+        </button>
+        <button class="action-btn secondary" onclick="startScan()">
+          <svg width="15" height="15" fill="none" stroke="#1a2340" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          再次掃描
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch panel -->
+  <div class="panel" id="panelBatch">
+    <div id="batchEmpty">
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="24" height="24" fill="none" stroke="#1a2340" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24">
+            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <path d="M9 12h6M9 16h4"/>
+          </svg>
+        </div>
+        <div class="empty-title">批次掃描模式</div>
+        <div class="empty-desc">連續掃描多個 QR Code<br>系統自動累積去重後批次顯示</div>
+      </div>
+    </div>
+    <div id="batchContent" style="display:none">
+      <div class="count-bar">
+        <span class="count-label" id="batchCountLabel"></span>
+        <button class="clear-btn" onclick="clearBatch()">清除全部</button>
+      </div>
+      <div class="queue-pills" id="queuePills"></div>
+      <div id="batchResults"></div>
+    </div>
+    <div id="batchActions" style="display:none">
+      <div class="batch-manual-row">
+        <input class="batch-manual-input" id="batchManualInput" placeholder="手動輸入布號加入批次"
+          onkeydown="if(event.key==='Enter') batchManualAdd()" />
+        <button class="batch-add-btn" onclick="batchManualAdd()">加入</button>
+      </div>
+      <div class="action-row">
+        <button class="action-btn primary" id="btnBatchQuery" onclick="runBatchQuery()">
+          <svg width="15" height="15" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          查詢
+        </button>
+        <button class="action-btn secondary" onclick="clearBatch()">
+          <svg width="15" height="15" fill="none" stroke="#1a2340" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          清除
+        </button>
+      </div>
+      <div class="action-row" style="padding-top:0">
+        <button class="action-btn secondary" onclick="downloadBatch()" style="flex:1">
+          <svg width="15" height="15" fill="none" stroke="#1a2340" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下載明細
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+/* ══ State ══ */
+let stream = null;
+let animFrame = null;
+let isScanning = false;
+let lastScanMs = 0;
+let currentTab = 'single';
+let singleResult = null;
+let batchCodes = [];
+let batchSeen = new Set();
+let batchResults = [];
+
+/* ══ Boot ══ */
+window.addEventListener('DOMContentLoaded', () => {
+  const badge = document.getElementById('dataBadge');
+  badge.textContent = '就緒';
+  badge.className = 'top-bar-badge loaded';
+});
+
+/* ══ GAS query ══ */
+async function queryGAS(codes) {
+  const q = Array.isArray(codes) ? codes.join(',') : codes;
+  const url = GAS_URLS[currentDB];
+  const res = await fetch(`${url}?q=${encodeURIComponent(q)}`);
+  if (!res.ok) throw new Error('GAS 回應異常：' + res.status);
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'GAS 回傳錯誤');
+  return json.data || [];
+}
+
+function switchDB(db) {
+  currentDB = db;
+  document.getElementById('dbKnit').classList.toggle('db-active', db === 'knit');
+  document.getElementById('dbWoven').classList.toggle('db-active', db === 'woven');
+  // 切換時清空結果
+  singleResult = null;
+  document.getElementById('singleContent').innerHTML = '<div class="empty-state"><div class="empty-icon"><svg width="24" height="24" fill="none" stroke="#1a2340" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M17 20h3M20 17v3"/></svg></div><div class="empty-title">掃描後顯示結果</div><div class="empty-desc">對準布料吊牌上的 QR Code<br>系統將自動比對 HB 布號</div></div>';
+  document.getElementById('singleActions').style.display = 'none';
+  clearBatch();
+  showToast(db === 'knit' ? '已切換到針織資料庫' : '已切換到平織資料庫');
+}
+
+/* ══ Tab ══ */
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabSingle').classList.toggle('active', tab==='single');
+  document.getElementById('tabBatch').classList.toggle('active', tab==='batch');
+  document.getElementById('panelSingle').classList.toggle('active', tab==='single');
+  document.getElementById('panelBatch').classList.toggle('active', tab==='batch');
+
+  if (tab === 'single') {
+    // 清空批次
+    batchCodes = []; batchSeen.clear(); batchResults = [];
+    document.getElementById('batchEmpty').style.display = 'block';
+    document.getElementById('batchContent').style.display = 'none';
+    document.getElementById('batchActions').style.display = 'none';
+  } else {
+    // 清空單次
+    singleResult = null;
+    document.getElementById('singleContent').innerHTML = `<div class="empty-state"><div class="empty-icon"><svg width="24" height="24" fill="none" stroke="#1a2340" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M17 20h3M20 17v3"/></svg></div><div class="empty-title">掃描後顯示結果</div><div class="empty-desc">對準布料吊牌上的 QR Code<br>系統將自動比對 HB 布號</div></div>`;
+    document.getElementById('singleActions').style.display = 'none';
+  }
+}
+
+/* ══ Camera ══ */
+async function startScan() {
+  setCamStatus('loading', '相機啟動中...');
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnStop').style.display = 'block';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+      audio: false
+    });
+    const video = document.getElementById('videoEl');
+    video.srcObject = stream;
+    await video.play();
+    document.getElementById('cameraIdle').style.display = 'none';
+    document.getElementById('scanOverlay').style.display = 'block';
+    isScanning = true;
+    lastScanMs = 0;
+    setCamStatus('active', currentTab === 'batch' ? '批次掃描中，掃完後按「查詢」' : '掃描中，對準 QR Code');
+    scanLoop();
+  } catch(e) {
+    setCamStatus('error', '相機存取失敗');
+    document.getElementById('btnStart').style.display = 'block';
+    document.getElementById('btnStop').style.display = 'none';
+    showToast('無法開啟相機：' + e.message);
+  }
+}
+
+function stopScan() {
+  isScanning = false;
+  if (animFrame) cancelAnimationFrame(animFrame);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const video = document.getElementById('videoEl');
+  video.srcObject = null;
+  document.getElementById('cameraIdle').style.display = 'flex';
+  document.getElementById('scanOverlay').style.display = 'none';
+  document.getElementById('btnStart').style.display = 'block';
+  document.getElementById('btnStop').style.display = 'none';
+  setCamStatus('idle', '掃描已停止');
+}
+
+function setCamStatus(state, text) {
+  const dot = document.getElementById('camDot');
+  const txt = document.getElementById('camStatusText');
+  dot.className = 'cam-dot' + (state==='active' ? ' active' : state==='error' ? ' error' : '');
+  txt.textContent = text;
+}
+
+function scanLoop() {
+  if (!isScanning) return;
+  const now = Date.now();
+  if (now - lastScanMs > 800) {
+    const video = document.getElementById('videoEl');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    if (canvas.width > 0) {
+      ctx.drawImage(video, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      if (code && code.data.trim().length >= 2) {
+        const val = code.data.trim();
+        lastScanMs = now;
+        if (currentTab === 'single') {
+          stopScan();
+          querySingle(val);
+        } else {
+          handleBatchScan(val);
+        }
+      }
+    }
+  }
+  animFrame = requestAnimationFrame(scanLoop);
+}
+
+/* ══ Single：掃到或手動輸入後立刻查 GAS ══ */
+async function querySingle(val) {
+  setCamStatus('active', `查詢中：${val}...`);
+  showLoading('singleContent');
+  document.getElementById('singleActions').style.display = 'none';
+  try {
+    const rows = await queryGAS(val);
+    const matches = rows.filter(r => (r[HB_COL] || '').trim() === val);
+    singleResult = { code: val, matches };
+    document.getElementById('singleContent').innerHTML = renderEntry(val, matches);
+    document.getElementById('singleActions').style.display = 'block';
+    if (matches.length) {
+      setCamStatus('active', `找到 ${matches.length} 筆：${val}`);
+      showToast('✓ 找到資料');
+    } else {
+      setCamStatus('error', `查無：${val}`);
+      showToast('查無此布號');
+    }
+  } catch(e) {
+    setCamStatus('error', '查詢失敗');
+    showToast('⚠ ' + e.message);
+    document.getElementById('singleContent').innerHTML =
+      `<div style="padding:20px;color:var(--text-hint);font-size:14px;">查詢失敗：${esc(e.message)}</div>`;
+  }
+}
+
+/* ══ Manual search ══ */
+function manualSearch() {
+  const val = document.getElementById('manualInput').value.trim();
+  if (!val) { showToast('請輸入布號'); return; }
+  hideSuggestions();
+  document.getElementById('manualInput').value = '';
+  if (currentTab === 'single') {
+    querySingle(val);
+  } else {
+    addBatchCode(val);
+  }
+}
+
+function batchManualAdd() {
+  const val = document.getElementById('batchManualInput').value.trim();
+  if (!val) return;
+  addBatchCode(val);
+  document.getElementById('batchManualInput').value = '';
+}
+
+function onManualInput(val) { hideSuggestions(); }
+
+function selectSuggest(val) {
+  document.getElementById('manualInput').value = val;
+  hideSuggestions();
+  manualSearch();
+}
+
+function hideSuggestions() {
+  const wrap = document.getElementById('suggestWrap');
+  wrap.style.display = 'none';
+  wrap.innerHTML = '';
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#manualInput') && !e.target.closest('#suggestWrap')) hideSuggestions();
+});
+
+/* ══ Batch：掃描只累積，按查詢才送 GAS ══ */
+function handleBatchScan(val) {
+  addBatchCode(val);
+}
+
+function addBatchCode(val) {
+  if (!val || val.length < 2) return; // 過濾空值或單字元
+  if (batchSeen.has(val)) { showToast(`已有：${val}`); return; }
+  batchSeen.add(val);
+  batchCodes.push(val);
+  updateBatchQueueUI();
+  showToast(`+ ${val}`);
+  setCamStatus('active', `已累積 ${batchCodes.length} 個，掃完後按「查詢」`);
+}
+
+function updateBatchQueueUI() {
+  document.getElementById('batchEmpty').style.display = 'none';
+  document.getElementById('batchContent').style.display = 'block';
+  document.getElementById('batchActions').style.display = 'block';
+  document.getElementById('batchCountLabel').textContent = `已累積 ${batchCodes.length} 個布號（未查詢）`;
+  document.getElementById('queuePills').innerHTML = batchCodes.map(code =>
+    `<div class="queue-pill pending"><div class="queue-pill-dot"></div>${esc(code)}</div>`
+  ).join('');
+  document.getElementById('batchResults').innerHTML = '';
+}
+
+async function runBatchQuery() {
+  if (!batchCodes.length) { showToast('尚無累積布號'); return; }
+  stopScan(); // 自動停止掃描
+  const btn = document.getElementById('btnBatchQuery');
+  btn.textContent = '查詢中...';
+  btn.disabled = true;
+  showLoading('batchResults');
+  try {
+    const rows = await queryGAS(batchCodes);
+    const map = {};
+    rows.forEach(r => {
+      const k = (r[HB_COL] || '').trim();
+      if (!map[k]) map[k] = [];
+      map[k].push(r);
+    });
+    batchResults = batchCodes.map(code => ({ code, matches: map[code] || [] }));
+    const found = batchResults.filter(r => r.matches.length).length;
+    document.getElementById('batchCountLabel').textContent =
+      `${batchCodes.length} 個布號・${found} 個有資料`;
+    document.getElementById('queuePills').innerHTML = batchResults.map(item =>
+      `<div class="queue-pill ${item.matches.length ? 'ok' : 'no'}">
+        <div class="queue-pill-dot"></div>${esc(item.code)}
+      </div>`
+    ).join('');
+    document.getElementById('batchResults').innerHTML =
+      batchResults.map(item => renderEntry(item.code, item.matches)).join('');
+    showToast(`完成！${found}/${batchCodes.length} 筆找到`);
+  } catch(e) {
+    showToast('⚠ 查詢失敗：' + e.message);
+    document.getElementById('batchResults').innerHTML = '';
+  } finally {
+    btn.textContent = '查詢';
+    btn.disabled = false;
+  }
+}
+
+function clearBatch() {
+  batchCodes = [];
+  batchSeen.clear();
+  batchResults = [];
+  document.getElementById('batchEmpty').style.display = 'block';
+  document.getElementById('batchContent').style.display = 'none';
+  document.getElementById('batchActions').style.display = 'none';
+  showToast('已清除');
+}
+
+function showLoading(id) {
+  document.getElementById(id).innerHTML =
+    `<div style="padding:32px;text-align:center;color:var(--text-hint);font-size:14px;">
+      <div style="width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--text-primary);border-radius:50%;animation:spin 0.7s linear infinite;margin:0 auto 12px;"></div>
+      查詢中...
+    </div>`;
+}
+
+/* ══ Render ══ */
+const FIELDS = [
+  { label: 'HB布號',  keys: ['HB布號']       },
+  { label: '客戶',    keys: ['客戶']         },
+  { label: '訂單',    keys: ['訂單']         },
+  { label: '英文色名',keys: ['英文色名','顏色'] },
+  { label: '色號',    keys: ['色號']         },
+  { label: '卡號',    keys: ['卡號']         },
+  { label: '疋數',    keys: ['疋數']         },
+  { label: '公斤',    keys: ['公斤']         },
+  { label: '碼數',    keys: ['碼數']         },
+  { label: '包裝日',  keys: ['包裝日']       },
+  { label: '倉庫',    keys: ['倉庫']         },
+  { label: '庫位',    keys: ['庫位']         },
+];
+
+function pick(row, keys) {
+  for (const k of keys) if (row[k] && row[k].trim()) return row[k].trim();
+  return '';
+}
+
+function renderEntry(code, matches) {
+  const found = matches.length > 0;
+  let html = `<div class="result-entry">
+    <div class="entry-header">
+      <span class="entry-code">${esc(code)}</span>
+      <span class="entry-badge ${found ? 'found' : 'notfound'}">${found ? `找到 ${matches.length} 筆` : '查無資料'}</span>
+    </div>`;
+
+  if (!found) {
+    html += `<div style="font-size:14px;color:var(--text-hint);padding:6px 0 2px;">此布號不在庫存清單中</div>`;
+    html += `</div>`;
+    return html;
+  }
+
+  const safeCode = code.replace(/[^a-zA-Z0-9]/g,'_');
+
+  // 單筆：直接展開 + 預設勾選
+  if (matches.length === 1) {
+    const cid = `chk_${safeCode}_0`;
+    html += `<div class="match-check-wrap">
+      <div class="match-checkbox checked" id="${cid}" onclick="toggleCheck('${cid}')"></div>
+      <span class="match-check-label" onclick="toggleCheck('${cid}')">選取此筆</span>
+    </div>`;
+    html += renderMatchBlock(matches[0], 0, 1, true);
+    html += `</div>`;
+    return html;
+  }
+
+  // 多筆：摘要列表 + 折疊 + 勾選
+  html += `<div class="match-summary-list">`;
+  matches.forEach((m, idx) => {
+    const color   = pick(m, ['英文色名','顏色']) || '—';
+    const yardage = pick(m, ['碼數']) || '—';
+    const card    = pick(m, ['卡號']) || '';
+    const uid     = `match_${safeCode}_${idx}`;
+    const cid     = `chk_${safeCode}_${idx}`;
+
+    html += `<div>
+      <div class="match-summary-row" onclick="toggleMatch('${uid}')">
+        <div class="match-check-wrap" style="padding:0;margin-right:2px" onclick="event.stopPropagation()">
+          <div class="match-checkbox" id="${cid}" onclick="toggleCheck('${cid}')"></div>
+        </div>
+        <div class="match-summary-left">
+          <div class="match-summary-idx">#${idx+1}${card ? ` · ${esc(card)}` : ''}</div>
+          <div class="match-summary-color">
+            ${esc(color)}
+            <span class="match-summary-yards">${esc(yardage)} <span style="font-size:12px;font-weight:500;color:var(--text-hint)">yds</span></span>
+          </div>
+        </div>
+        <svg class="match-chevron" id="chev_${uid}" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="match-detail-panel" id="${uid}">
+        ${renderMatchDetail(m)}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  html += `</div>`;
+  return html;
+}
+
+function toggleCheck(cid) {
+  const el = document.getElementById(cid);
+  if (el) el.classList.toggle('checked');
+}
+
+function toggleMatch(uid) {
+  const panel = document.getElementById(uid);
+  const chev  = document.getElementById('chev_' + uid);
+  const open  = panel.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+function renderMatchBlock(m, idx, total, expanded) {
+  const color   = pick(m, ['英文色名','顏色']);
+  const colorNo = pick(m, ['色號']);
+  const yardage = pick(m, ['碼數']);
+  const kg      = pick(m, ['公斤']);
+  const customer = pick(m, ['客戶']);
+  const order    = pick(m, ['訂單']);
+  const warehouse = pick(m, ['倉庫']);
+  const location  = pick(m, ['庫位']);
+
+  let html = `<div class="match-block">`;
+  if (total > 1) html += `<div class="match-index-bar">筆 ${idx+1} <span style="color:var(--text-hint)">/ ${total}</span></div>`;
+
+  html += `<div class="match-stats">
+    <div class="stat-cell stat-color">
+      <div class="stat-lbl">顏色</div>
+      <div class="stat-val stat-val-color">${esc(color || '—')}</div>
+      ${colorNo ? `<div style="font-size:10px;color:var(--text-hint);margin-top:3px;font-weight:500">${esc(colorNo)}</div>` : ''}
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">碼數</div>
+      <div class="stat-val">${esc(yardage || '—')}</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">公斤</div>
+      <div class="stat-val">${esc(kg || '—')}</div>
+    </div>
+  </div>`;
+
+  const inlineRows = [
+    ['客戶', customer],
+    ['訂單', order],
+    ['倉庫', warehouse],
+    ['庫位', location],
+  ].filter(([,v]) => v);
+  if (inlineRows.length) {
+    html += `<div class="detail-rows">`;
+    inlineRows.forEach(([l,v]) => {
+      html += `<div class="detail-row-inline">
+        <span class="detail-row-lbl">${l}：</span><span class="detail-row-val">${esc(v)}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function renderMatchDetail(m) {
+  const color     = pick(m, ['英文色名','顏色']);
+  const colorNo   = pick(m, ['色號']);
+  const yardage   = pick(m, ['碼數']);
+  const kg        = pick(m, ['公斤']);
+  const customer  = pick(m, ['客戶']);
+  const order     = pick(m, ['訂單']);
+  const warehouse = pick(m, ['倉庫']);
+  const location  = pick(m, ['庫位']);
+
+  let html = '';
+
+  // Grid: 顏色 色號 / 碼數 公斤
+  html += `<div class="detail-grid">`;
+  if (color)   html += `<div class="detail-cell wide"><div class="detail-cell-lbl">顏色</div><div class="detail-cell-val">${esc(color)}</div></div>`;
+  if (colorNo) html += `<div class="detail-cell wide"><div class="detail-cell-lbl">色號</div><div class="detail-cell-val">${esc(colorNo)}</div></div>`;
+  if (yardage) html += `<div class="detail-cell"><div class="detail-cell-lbl">碼數</div><div class="detail-cell-val">${esc(yardage)} <span class="detail-unit">碼</span></div></div>`;
+  if (kg)      html += `<div class="detail-cell"><div class="detail-cell-lbl">公斤</div><div class="detail-cell-val">${esc(kg)} <span class="detail-unit">kg</span></div></div>`;
+  html += `</div>`;
+
+  // Rows: 客戶 訂單 倉庫 庫位
+  const rows = [
+    ['客戶', customer],
+    ['訂單', order],
+    ['倉庫', warehouse],
+    ['庫位', location],
+  ].filter(([,v]) => v);
+
+  if (rows.length) {
+    html += `<div class="detail-rows">`;
+    rows.forEach(([l,v]) => {
+      html += `<div class="detail-row-inline">
+        <span class="detail-row-lbl">${l}：</span><span class="detail-row-val">${esc(v)}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  return html;
+}
+
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ══ CSV export ══ */
+function buildRows(items) {
+  const out = [];
+  items.forEach(({ code, matches }) => {
+    if (matches.length) matches.forEach(m => out.push({ [HB_COL]: code, ...m }));
+    else out.push({ [HB_COL]: code, 狀態: '查無資料' });
+  });
+  return out;
+}
+function toCSV(rows) {
+  if (!rows.length) return '';
+  const headers = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  return [headers.join(','), ...rows.map(r =>
+    headers.map(h => `"${(r[h]||'').replace(/"/g,'""')}"`).join(',')
+  )].join('\n');
+}
+function dl(filename, content) {
+  const blob = new Blob(['\uFEFF'+content], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function today() { return new Date().toISOString().slice(0,10).replace(/-/g,''); }
+function getCheckedRows(items) {
+  const out = [];
+  items.forEach(({ code, matches }) => {
+    const safeCode = code.replace(/[^a-zA-Z0-9]/g,'_');
+    if (matches.length === 0) return;
+    if (matches.length === 1) {
+      const cid = `chk_${safeCode}_0`;
+      const el = document.getElementById(cid);
+      if (el && el.classList.contains('checked')) out.push({ [HB_COL]: code, ...matches[0] });
+    } else {
+      matches.forEach((m, idx) => {
+        const cid = `chk_${safeCode}_${idx}`;
+        const el = document.getElementById(cid);
+        if (el && el.classList.contains('checked')) out.push({ [HB_COL]: code, ...m });
+      });
+    }
+  });
+  return out;
+}
+
+function downloadSingle() {
+  if (!singleResult) return;
+  const rows = getCheckedRows([singleResult]);
+  if (!rows.length) { showToast('請先勾選要下載的項目'); return; }
+  dl(`HB_${singleResult.code}_${today()}.csv`, toCSV(rows));
+}
+function downloadBatch() {
+  if (!batchResults.length) { showToast('請先執行批次查詢'); return; }
+  const rows = getCheckedRows(batchResults);
+  if (!rows.length) { showToast('請先勾選要下載的項目'); return; }
+  dl(`HB_批次_${today()}.csv`, toCSV(rows));
+}
+
+/* ══ Toast ══ */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+</script>
+</body>
+</html>
